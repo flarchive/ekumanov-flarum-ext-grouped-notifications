@@ -2,13 +2,14 @@
 
 > **Read-only archive of released versions of ekumanov/flarum-ext-grouped-notifications.** Not for installation: use [Packagist](https://packagist.org/packages/ekumanov/flarum-ext-grouped-notifications) or the [upstream repository](https://github.com/ekumanov/flarum-ext-grouped-notifications).
 
-**0** versions archived · Latest: [`v1.0.1`](https://github.com/flarchive/ekumanov-flarum-ext-grouped-notifications/tree/archive/v1.0.1) · License: `MIT` · Flarum: `^2.0`
+**2** versions archived · Latest: [`v1.0.1`](https://github.com/flarchive/ekumanov-flarum-ext-grouped-notifications/tree/archive/v1.0.1) · License: `MIT` · Flarum: `^2.0`
 
 ## Archived Versions
 
 | Version | Released | Flarum | Source |
 |---|---|---|---|
-| — | — | — | — |
+| `v1.0.0` | 2026-12-14 | `^2.0` | [Browse](https://github.com/flarchive/ekumanov-flarum-ext-grouped-notifications/tree/archive/v1.0.0) |
+| `v1.0.1` | 2026-12-14 | `^2.0` | [Browse](https://github.com/flarchive/ekumanov-flarum-ext-grouped-notifications/tree/archive/v1.0.1) |
 
 Catalog entry: [packages/ekumanov-flarum-ext-grouped-notifications.json](https://github.com/flarchive/archive-index/blob/main/packages/ekumanov-flarum-ext-grouped-notifications.json)
 
