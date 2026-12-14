@@ -1,0 +1,10 @@
+ekumanov-grouped-notifications:
+  forum:
+    names:
+      two: "{first} and {second}"
+      three: "{first}, {second} and {third}"
+      many: "{first}, {second} and {others}"
+      others: "{count, plural, one {# other} other {# others}}"
+    modal:
+      title: "{count, plural, one {# person} other {# people}}"
+      more: "and {count} more"
