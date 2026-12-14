@@ -1,0 +1,34 @@
+# Grouped Notifications
+
+A Flarum 2.0 extension that shows **everyone** behind a grouped notification.
+
+Flarum stores one notification per person (three likes on your post are three notifications), but the list shows one entry per post, and it names only the most recent person: "Carl liked your post". The others are never mentioned.
+
+## What it does
+
+- **All the names:** the entry reads "Anna and Bob liked your post", "Anna, Bob and Carl…", or "Anna, Bob and **3 others**…". Tap "3 others" for the full list, with avatars and profile links. This applies to every notification type that groups this way (likes, replies in a followed discussion, renames, other extensions' types), because it replaces the name wherever a notification shows it.
+- **Counts that match the list:** the bell counts entries, not stored notifications. Five likes on one post show **1** (Flarum shows 5), and reading that entry takes the count to 0, where Flarum would take it to 4.
+
+Everyone in a group is loaded with one query per page of notifications. The counts are cached and stay in step with Flarum's own cache.
+
+Known limit: when a new like arrives live (realtime) on a post that already has an unread entry, the bell may count it as a new entry until the next page load.
+
+## Install
+
+```sh
+composer require ekumanov/flarum-ext-grouped-notifications
+php flarum extension:enable ekumanov-grouped-notifications
+```
+
+No migrations, no settings.
+
+## Tests
+
+```sh
+DB_DRIVER=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=flarum_test DB_USERNAME=root DB_PASSWORD=root composer test:setup
+composer test
+```
+
+## License
+
+MIT

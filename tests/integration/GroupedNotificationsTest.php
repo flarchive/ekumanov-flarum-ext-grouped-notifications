@@ -1,0 +1,161 @@
+<?php
+
+/*
+ * This file is part of ekumanov/flarum-ext-grouped-notifications.
+ *
+ * For detailed copyright and license information, please view the
+ * LICENSE file that was distributed with this source code.
+ */
+
+namespace Ekumanov\GroupedNotifications\Tests\integration;
+
+use Carbon\Carbon;
+use Flarum\Testing\integration\RetrievesAuthorizedUsers;
+use Flarum\Testing\integration\TestCase;
+use Flarum\User\User;
+
+/**
+ * Alice (2) wrote posts 1 and 2. Post 1 was liked by bob, carl, dana and
+ * erin (erin then unliked: withdrawn); post 2 by bob. Bob also has a like
+ * notification of his own on post 1 (from carl), which is not Alice's.
+ */
+class GroupedNotificationsTest extends TestCase
+{
+    use RetrievesAuthorizedUsers;
+
+    protected const ALICE = 2;
+    protected const BOB = 3;
+    protected const CARL = 4;
+    protected const DANA = 5;
+    protected const ERIN = 6;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->extension('flarum-likes', 'ekumanov-grouped-notifications');
+
+        $at = fn (int $minutes) => Carbon::parse('2026-07-01 12:00:00')->addMinutes($minutes);
+        $like = fn (int $id, int $to, int $from, int $post, int $minute, array $extra = []) => array_merge([
+            'id' => $id, 'user_id' => $to, 'from_user_id' => $from, 'type' => 'postLiked',
+            'subject_id' => $post, 'data' => null, 'created_at' => $at($minute), 'is_deleted' => 0,
+        ], $extra);
+
+        $this->prepareDatabase([
+            User::class => [
+                ['id' => self::ALICE, 'username' => 'alice', 'email' => 'alice@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::BOB, 'username' => 'bob', 'email' => 'bob@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::CARL, 'username' => 'carl', 'email' => 'carl@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::DANA, 'username' => 'dana', 'email' => 'dana@machine.local', 'is_email_confirmed' => 1],
+                ['id' => self::ERIN, 'username' => 'erin', 'email' => 'erin@machine.local', 'is_email_confirmed' => 1],
+            ],
+            'discussions' => [
+                ['id' => 1, 'title' => 'D', 'user_id' => self::ALICE, 'created_at' => $at(0), 'last_posted_at' => $at(0),
+                    'comment_count' => 2, 'last_post_number' => 2, 'first_post_id' => 1],
+            ],
+            'posts' => [
+                ['id' => 1, 'discussion_id' => 1, 'user_id' => self::ALICE, 'type' => 'comment', 'content' => '<t><p>one</p></t>', 'number' => 1, 'created_at' => $at(0)],
+                ['id' => 2, 'discussion_id' => 1, 'user_id' => self::ALICE, 'type' => 'comment', 'content' => '<t><p>two</p></t>', 'number' => 2, 'created_at' => $at(0)],
+            ],
+            'notifications' => [
+                $like(1, self::ALICE, self::BOB, 1, 1),
+                $like(2, self::ALICE, self::CARL, 1, 2),
+                $like(3, self::ALICE, self::ERIN, 1, 3, ['is_deleted' => 1]),
+                $like(4, self::ALICE, self::DANA, 1, 4),
+                $like(5, self::ALICE, self::BOB, 2, 5),
+                $like(6, self::BOB, self::CARL, 1, 6),
+            ],
+        ]);
+    }
+
+    protected function json(string $method, string $path, int $as, array $body = []): array
+    {
+        $response = $this->send($this->request($method, $path, array_filter(['authenticatedAs' => $as, 'json' => $body ?: null])));
+
+        $this->assertLessThan(300, $response->getStatusCode(), (string) $response->getBody());
+
+        return json_decode((string) $response->getBody(), true);
+    }
+
+    protected function senderNames(array $document, string $notificationId): array
+    {
+        $entry = collect($document['data'])->firstWhere('id', $notificationId);
+        $users = collect($document['included'] ?? [])->where('type', 'users')->keyBy('id');
+
+        return array_map(
+            fn ($ref) => $users[$ref['id']]['attributes']['username'],
+            $entry['relationships']['groupSenders']['data']
+        );
+    }
+
+    public function test_the_list_entry_names_everyone_in_its_group_newest_first(): void
+    {
+        $document = $this->json('GET', '/api/notifications', self::ALICE);
+
+        // One entry per post: the newest row of each group.
+        $this->assertEqualsCanonicalizing(['4', '5'], array_column($document['data'], 'id'));
+
+        $post1 = collect($document['data'])->firstWhere('id', '4');
+        $this->assertSame(3, $post1['attributes']['groupSenderCount']);
+        // Erin withdrew her like; Bob's own notifications are not Alice's.
+        $this->assertSame(['dana', 'carl', 'bob'], $this->senderNames($document, '4'));
+
+        $post2 = collect($document['data'])->firstWhere('id', '5');
+        $this->assertSame(1, $post2['attributes']['groupSenderCount']);
+        $this->assertSame(['bob'], $this->senderNames($document, '5'));
+    }
+
+    public function test_a_single_notification_carries_its_group_too(): void
+    {
+        $document = $this->json('PATCH', '/api/notifications/4', self::ALICE, [
+            'data' => ['type' => 'notifications', 'id' => '4', 'attributes' => ['isRead' => true]],
+        ]);
+
+        $this->assertSame(3, $document['data']['attributes']['groupSenderCount']);
+    }
+
+    public function test_counts_are_in_entries_not_rows(): void
+    {
+        // Core would say 4 (rows): 3 on post 1, 1 on post 2.
+        $attributes = $this->json('GET', '/api/users/'.self::ALICE, self::ALICE)['data']['attributes'];
+
+        $this->assertSame(2, $attributes['unreadNotificationCount']);
+        $this->assertSame(2, $attributes['newNotificationCount']);
+    }
+
+    public function test_reading_one_entry_takes_one_off(): void
+    {
+        $this->json('PATCH', '/api/notifications/4', self::ALICE, [
+            'data' => ['type' => 'notifications', 'id' => '4', 'attributes' => ['isRead' => true]],
+        ]);
+
+        $attributes = $this->json('GET', '/api/users/'.self::ALICE, self::ALICE)['data']['attributes'];
+
+        $this->assertSame(1, $attributes['unreadNotificationCount']);
+    }
+
+    public function test_new_count_only_covers_entries_since_the_list_was_opened(): void
+    {
+        // Seen after the likes on post 1 but before the one on post 2.
+        $this->database()->table('users')->where('id', self::ALICE)->update(['read_notifications_at' => '2026-07-01 12:04:30']);
+
+        $attributes = $this->json('GET', '/api/users/'.self::ALICE, self::ALICE)['data']['attributes'];
+
+        $this->assertSame(2, $attributes['unreadNotificationCount']);
+        $this->assertSame(1, $attributes['newNotificationCount']);
+    }
+
+    public function test_a_new_like_on_the_same_post_does_not_add_an_entry(): void
+    {
+        $this->assertSame(2, $this->json('GET', '/api/users/'.self::ALICE, self::ALICE)['data']['attributes']['unreadNotificationCount']);
+
+        // Erin likes again. Core clears its cached row count when it sends a
+        // notification, which is what moves our cache key; do the same here.
+        $this->database()->table('notifications')->where('id', 3)->update(['is_deleted' => 0, 'created_at' => '2026-07-01 12:10:00']);
+        $this->app()->getContainer()->make('cache.store')->forget('user.'.self::ALICE.'.unread_notification_count');
+
+        $this->assertSame(2, $this->json('GET', '/api/users/'.self::ALICE, self::ALICE)['data']['attributes']['unreadNotificationCount']);
+        $entries = collect($this->json('GET', '/api/notifications', self::ALICE)['data']);
+        $this->assertSame(4, $entries->firstWhere('id', '4')['attributes']['groupSenderCount']);
+    }
+}
