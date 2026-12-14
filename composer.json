@@ -1,0 +1,49 @@
+{
+    "name": "ekumanov/flarum-ext-grouped-notifications",
+    "description": "Shows everyone behind a grouped notification (\"Anna, Bob and 3 others liked your post\") and counts unread notifications the way the list shows them.",
+    "keywords": ["flarum", "extension", "notifications", "likes"],
+    "type": "flarum-extension",
+    "license": "MIT",
+    "require": {
+        "flarum/core": "^2.0",
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "flarum/testing": "^2.0",
+        "flarum/likes": "^2.0"
+    },
+    "authors": [
+        {
+            "name": "ekumanov",
+            "email": "ekumanov@users.noreply.github.com"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Ekumanov\\GroupedNotifications\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ekumanov\\GroupedNotifications\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "flarum-extension": {
+            "title": "Grouped Notifications",
+            "category": "feature",
+            "icon": {
+                "name": "fas fa-users",
+                "backgroundColor": "#5B7DB1",
+                "color": "#fff"
+            }
+        }
+    },
+    "scripts": {
+        "test": "@test:integration",
+        "test:integration": "phpunit -c tests/phpunit.integration.xml",
+        "test:setup": "@php tests/integration/setup.php"
+    },
+    "minimum-stability": "beta",
+    "prefer-stable": true
+}
